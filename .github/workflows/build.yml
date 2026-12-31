@@ -1,0 +1,72 @@
+name: Build APK and screenshots
+on: [push, workflow_dispatch]
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.3
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -oq AngkorLegends*.zip
+      - name: Set up Godot
+        run: |
+          mkdir -p ~/.local/share/godot ~/.config
+          cp -a /root/.local/share/godot/export_templates ~/.local/share/godot/
+          cp -a /root/.config/godot ~/.config/
+      - name: Build APK
+        run: |
+          mkdir -p out
+          godot --headless --path rpg --import || true
+          godot --headless --path rpg --export-debug Android "$PWD/out/AngkorLegends.apk"
+          test -s out/AngkorLegends.apk
+      - name: Gameplay screenshots
+        continue-on-error: true
+        run: |
+          apt-get update
+          apt-get install -y xvfb xauth libgl1-mesa-dri
+          timeout 600 xvfb-run -a -s "-screen 0 1280x720x24" godot --path rpg --rendering-driver opengl3 --audio-driver Dummy -- --demo
+          cp /tmp/shot_*.png out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AngkorLegends
+          path: out/
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -oq AngkorLegends*.zip
+      - name: Set up Godot
+        run: |
+          U=https://github.com/godotengine/godot/releases/download/4.3-stable
+          curl -fsSLO $U/Godot_v4.3-stable_macos.universal.zip
+          curl -fsSLO $U/Godot_v4.3-stable_export_templates.tpz
+          unzip -q Godot_v4.3-stable_macos.universal.zip
+          unzip -q Godot_v4.3-stable_export_templates.tpz
+          D="$HOME/Library/Application Support/Godot/export_templates"
+          mkdir -p "$D" && mv templates "$D/4.3.stable"
+      - name: Build unsigned IPA
+        run: |
+          G="$PWD/Godot.app/Contents/MacOS/Godot"
+          cat >> rpg/export_presets.cfg <<'CFG'
+
+          [preset.1]
+          name="iOS"
+          platform="iOS"
+          runnable=true
+          export_filter="all_resources"
+          export_path=""
+
+          [preset.1.options]
+          application/app_store_team_id="ABCDE12345"
+          application/bundle_identifier="com.angkor.legends"
+          application/export_project_only=true
+          CFG
+          mkdir -p build out
+          "$G" --headless --path rpg --import || true
+          "$G" --headless --path rpg --export-release iOS "$PWD/build/AngkorLegends.ipa"
+          xcodebuild -project build/AngkorLegends.xcodeproj -scheme AngkorLegends -sdk iphoneos -configuration Release -derivedDataPath dd CODE_SIGNING_ALLOWED=NO build
+          mkdir Payload && cp -R dd/Build/Products/Release-iphoneos/*.app Payload/
+          zip -qr out/AngkorLegends-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AngkorLegends-iOS
+          path: out/
