@@ -6,7 +6,7 @@ jobs:
     container: barichello/godot-ci:4.3
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -oq AngkorLegends*.zip
+      - run: unzip -oq AngkorLegends*.zip && sed -i.bak -e 's/msaa_3d=1/msaa_3d=0/' -e 's/Environment.BG_SKY/Environment.BG_COLOR; env.background_color = Color(0.55, 0.7, 0.9)/' rpg/project.godot rpg/main.gd
       - name: Set up Godot
         run: |
           mkdir -p ~/.local/share/godot ~/.config
@@ -33,7 +33,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -oq AngkorLegends*.zip
+      - run: unzip -oq AngkorLegends*.zip && sed -i.bak -e 's/msaa_3d=1/msaa_3d=0/' -e 's/Environment.BG_SKY/Environment.BG_COLOR; env.background_color = Color(0.55, 0.7, 0.9)/' rpg/project.godot rpg/main.gd
       - name: Set up Godot
         run: |
           U=https://github.com/godotengine/godot/releases/download/4.3-stable
